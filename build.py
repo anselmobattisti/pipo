@@ -913,6 +913,12 @@ def emit_actions(a):
     a.label('goal_quiet')
     a.inc(V['delivered'])
     a.lda('#', 120); a.sta(V['happy'])
+    # fase noturna: cada objetivo cumprido clareia um pouco o cenário
+    a.lda(V['pal_id']); a.beq('gr_day')
+    a.cmp('#', len(A.NIGHT_STEPS)); a.bcs('gr_day')
+    a.inc(V['pal_id'])
+    a.a8(); a.lda('#', 1); a.sta(V['pal_dirty']); a.rep(0x20)
+    a.label('gr_day')
     a.lda(V['level']); a.asl(); a.tax()
     a.lda(V['delivered']); a.cmp('lvl_goal', 'x'); a.bne('gr_ret')
     sfx(a, 'gate')
@@ -947,15 +953,11 @@ def emit_actions(a):
     a.rts()
 
     a.label('act_mother')                     # mamãe pata recebe os patinhos da fila
-    a.lda('mt_arg', 'x'); a.sta(V['tmp3'])    # qual pedaço dela foi tocado (ela ocupa 2x2 blocos)
-    a.lda(V['target']); a.and_('#', 0x0F); a.asl(); a.asl(); a.asl(); a.asl(); a.sta(V['mother_x'])
-    a.lda(V['target']); a.and_('#', 0xF0); a.sta(V['mother_y'])
-    a.lda(V['tmp3']); a.and_('#', 1); a.beq('am_left')
-    a.lda(V['mother_x']); a.sec(); a.sbc('#', 16); a.sta(V['mother_x'])
-    a.label('am_left')
-    a.lda(V['tmp3']); a.and_('#', 2); a.beq('am_top')
-    a.lda(V['mother_y']); a.sec(); a.sbc('#', 16); a.sta(V['mother_y'])
-    a.label('am_top')
+    a.lda('mt_arg', 'x'); a.asl(); a.tay()   # qual pedaço dela foi tocado (ela ocupa 2x2 blocos)
+    a.lda(V['target']); a.and_('#', 0x0F); a.asl(); a.asl(); a.asl(); a.asl()
+    a.sec(); a.sbc('mother_dx', 'y'); a.sta(V['mother_x'])
+    a.lda(V['target']); a.and_('#', 0xF0)
+    a.sec(); a.sbc('mother_dy', 'y'); a.sta(V['mother_y'])
     a.ldx('#', 0)
     a.label('am_loop')
     a.lda(B_ACT, 'x'); a.cmp('#', DUCK_FOLLOW); a.bne('am_next')
@@ -1572,6 +1574,19 @@ def intro_data(L):
     return tidy, [w & 0xFFFF for w in words], (round(start[0] * 16) & 0xFFFF, round(start[1] * 16) & 0xFFFF)
 
 
+def intro_mts(d):
+    """As trocas (índice, metatile) que o roteiro da introdução faz."""
+    w, i, out = d[1], 0, []
+    while w[i] != 0x8000:
+        i += 4
+        if w[i] == 0 and w[i + 1] == 0 and w[i + 3] == 3 and w[i + 2] == 0:   # pulinho no caminho
+            i += 4; continue
+        n = w[i + 1]
+        out += [(w[i + 2 + 2 * k], w[i + 3 + 2 * k]) for k in range(n)]
+        i += 2 + 2 * n + 2
+    return out
+
+
 def emit_intro(a):
     # update_intro: o sapo pula de lugar em lugar bagunçando a fase
     a.label('update_intro')
@@ -1613,7 +1628,10 @@ def emit_intro(a):
     a.label('ui_chg')
     a.lda(IN_CNT); a.beq('ui_chg_done')
     a.lda(0, 'x'); a.sta(V['target'])
+    a.lda(2, 'x'); a.cmp('#', MT['lantern']); a.bne('ui_notdark')
+    a.jsr('pal_darker')                        # apagou uma lanterna: escurece um pouco
     a.lda(2, 'x')
+    a.label('ui_notdark')
     a.phx(); a.jsr('set_tile'); a.jsr('fx_at_target'); a.plx()
     a.inx(); a.inx(); a.inx(); a.inx()
     a.dec(IN_CNT); a.bra('ui_chg')
@@ -1626,6 +1644,14 @@ def emit_intro(a):
     a.lda(2, 'x'); a.sta(IN_PAUSE)
     a.inx(); a.inx(); a.inx(); a.inx()
     a.stx(IN_IP)
+    a.rts()
+
+    # pal_darker: fase noturna, o cenário escurece um passo (até a noite, pal_id 1)
+    a.label('pal_darker')
+    a.lda(V['pal_id']); a.cmp('#', 2); a.bcc('pd_ret')
+    a.dec(V['pal_id'])
+    a.a8(); a.lda('#', 1); a.sta(V['pal_dirty']); a.rep(0x20)
+    a.label('pd_ret')
     a.rts()
 
     # draw_frog: OAM 12 (só na introdução)
@@ -1949,11 +1975,8 @@ def emit_nmi(a):
     a.lda(V['pal_dirty']); a.beq('nmi_nopal')
     a.stz(0x2121)
     a.rep(0x20)
-    a.lda(V['pal_id']); a.beq('nmi_pday')
-    a.lda('#', 'pal_night'); a.bra('nmi_pset')
-    a.label('nmi_pday')
-    a.lda('#', 'pal_day')
-    a.label('nmi_pset')
+    a.lda(V['pal_id']); a.asl(); a.tax()
+    a.lda('pal_tab', 'x')
     a.sta(V['tmp0'])
     a.sta(0x4302); a.a8(); a.stz(0x4304); a.stz(0x4300)
     a.lda('#', 0x22); a.sta(0x4301); a.rep(0x20)
@@ -2079,8 +2102,11 @@ def emit_data(a, mt_table, msgs, msg_src, stage_src, logo_maps):
     a.label('head_top'); a.word(*([growth.head_top(st) for st in range(growth.STAGES)] + [16] * 4))
     a.label('pal_day')
     a.byte(A.pal_bytes([A.rgb(A.GRASS)] + A.BG_PAL1 + A.BG_PAL2))
-    a.label('pal_night')
-    a.byte(A.pal_bytes([A.NIGHT_GRASS] + A.NIGHT_PAL1 + A.NIGHT_PAL2))
+    # pal_id: 0 = dia; 1..4 = noite clareando (1 + vaga-lumes entregues)
+    for k, pb in enumerate(A.NIGHT_STEPS):
+        a.label('pal_night%d' % k)
+        a.byte(pb)
+    a.label('pal_tab'); a.word('pal_day', *['pal_night%d' % k for k in range(len(A.NIGHT_STEPS))])
     a.label('hop_table')
     a.word(*[0, 2, 4, 5, 6, 6, 5, 4, 2, 0, 0, 0, 0, 0, 0, 0])
     a.label('arc_table')    # altura do pulo (índice = quadros restantes)
@@ -2090,8 +2116,10 @@ def emit_data(a, mt_table, msgs, msg_src, stage_src, logo_maps):
     a.label('dir_dx'); a.word(0, 0, 0xFFFF, 1)    # baixo, cima, esquerda, direita
     a.label('dir_dy'); a.word(1, 0xFFFF, 0, 0)
     # onde os patinhos ficam ao lado da mamãe pata (à esquerda dela, na água)
-    a.label('home_dx'); a.word(*[(-v) & 0xFFFF for v in (13, 24, 35)])
-    a.label('home_dy'); a.word(13, 19, 13)
+    a.label('home_dx'); a.word(*[(-v) & 0xFFFF for v in (8, 19, 30)])
+    a.label('home_dy'); a.word(12, 18, 12)
+    a.label('mother_dx'); a.word(*[dx * 16 for dx, _ in A.MOTHER_PARTS])
+    a.label('mother_dy'); a.word(*[dy * 16 for _, dy in A.MOTHER_PARTS])
 
     # por fase
     n = len(ALL)
@@ -2112,7 +2140,9 @@ def emit_data(a, mt_table, msgs, msg_src, stage_src, logo_maps):
     a.label('lvl_gate'); a.word(*['open_gate_%d' % i for i in range(n)])
     a.label('lvl_bridge')
     a.word(*['open_bridge_%d_%s' % (i, c) for i in range(n) for c in COLORS])
-    a.label('lvl_pal'); a.word(*[1 if getattr(L, 'NIGHT', False) else 0 for L in ALL])
+    # fase noturna: começa clara e escurece a cada lanterna que o sapo apaga na introdução
+    a.label('lvl_pal'); a.word(*[(1 + (sum(m == MT['lantern'] for _, m in intro_mts(d)) if d else 0))
+                                 if getattr(L, 'NIGHT', False) else 0 for L, d in zip(ALL, intros)])
     a.label('lvl_spawn_ofs'); a.word(*[i * 24 for i in range(n)])
     a.label('lvl_spawn')
     maps = []
@@ -2170,9 +2200,10 @@ def metatile_rules():
         'bush_1': (1, 'hide', MT['rabbit']), 'bush_2': (1, 'hide', MT['bird']),
         'bush_3': (1, 'hide', MT['hedgehog']),
         'rabbit': (1, 'friend', 0), 'bird': (1, 'friend', 0), 'hedgehog': (1, 'friend', 0),
-        'mother': (1, 'mother', 0), 'mother_1': (1, 'mother', 1),
-        'mother_2': (1, 'mother', 2), 'mother_3': (1, 'mother', 3),
+        'mother': (1, 'mother', 0),
     }
+    for n in range(1, len(A.MOTHER_PARTS)):
+        rules['mother_%d' % n] = (1, 'mother', n)
     for i, (_, m) in enumerate(ITEMS):
         if m != 'grass':
             rules[m] = (1, 'ball', i + 1)
@@ -2312,7 +2343,7 @@ def level_bytes(L):
     for y, row in enumerate(lv):
         for x, c in enumerate(row):
             if c == 'M' and 'M' not in local:
-                for part, (dx, dy) in enumerate([(1, 0), (0, 1), (1, 1)], 1):
+                for part, (dx, dy) in enumerate(A.MOTHER_PARTS[1:], 1):
                     assert lv[y + dy][x + dx] == 'W', 'a mamãe pata precisa de 2x2 de água'
                     out[(y + dy) * 16 + x + dx] = MT['mother_%d' % part]
     assert len(spawns) <= 3

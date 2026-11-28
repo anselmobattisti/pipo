@@ -14,9 +14,9 @@ LEVEL = [
     'T..............T',
     'T..============T',
     'T..............T',
-    'TWWWWMW........T',
+    'TWWWMWW........T',
     'TWWWWWW.....@.QT',
-    'T,....P......,.T',
+    'TWWWWWW......,.T',
     'TTTTTTTTTTTTTTTT',
 ]
 

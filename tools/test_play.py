@@ -128,11 +128,18 @@ class Player:
         who = '_pato' if getattr(B.ALL[lv], 'VISITOR', 'frog') == 'pato' else '_sapo'
         k = len(self.emu.spc.kon_log)
         n = 0
+        pals = [self.var('pal_id')]
         while self.var('mode') == B.MODE_INTRO:
             self.frames(1); n += 1
             assert n < 3000, 'introdução não terminou'
             if name and n == 120:
                 self.shot(name + who)
+            if self.var('pal_id') != pals[-1]:
+                pals.append(self.var('pal_id'))
+                if name and getattr(B.ALL[lv], 'NIGHT', False):
+                    self.frames(2); n += 2; self.shot('%s_escurece%d' % (name, len(pals) - 1))
+        if getattr(B.ALL[lv], 'NIGHT', False):           # noite: escurece a cada lanterna apagada
+            assert pals == [4, 3, 2, 1], pals
         assert self.var('msg_active'), 'mensagem do sapo'
         if B.intro_data(B.ALL[lv])[0]:
             assert before != bytes(self.emu.wram[B.MAPBUF:B.MAPBUF + 224]), 'o sapo não mudou nada'
@@ -410,6 +417,8 @@ def main():
             p.frames(4); p.shot('f9_vagalume')
         p.touch(*lanterns[i])
         assert p.tile(*lanterns[i]) == MT['lantern_on']
+        assert p.var('pal_id') == 2 + i, 'cenário não clareou'
+        p.frames(2); p.shot('f9_clareia%d' % (i + 1))
     assert p.var('delivered') == 3
     p.frames(6); p.shot('f9_lanternas')
     p.finish_star(L, find(L, '*')[0], 'f9_estrela')

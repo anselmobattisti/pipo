@@ -12,10 +12,10 @@ LEVEL = [
     'T.......d...B..T',
     'T..,...........T',
     'T.........fffffT',
-    'TWWWMW....f....T',
-    'TWWWWW....G.*..T',
-    'TWWWWW....f....T',
-    'TWWWWW..,.f..,.T',
+    'TWWWMWW...f....T',
+    'TWWWWWW...G.*..T',
+    'TWWWWWW...f....T',
+    'TWWWWWW.,.f..,.T',
     'TTTTTTTTTTTTTTTT',
 ]
 

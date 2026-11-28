@@ -72,6 +72,16 @@ NIGHT_PAL1 = night(BG_PAL1, keep=(9,))      # o amarelo (lanterna acesa) continu
 NIGHT_PAL2 = night(BG_PAL2)
 NIGHT_GRASS = night([rgb(GRASS)])[0]
 
+
+def dawn(night_cols, day_cols, t):
+    """Mistura noite -> dia (t=0 noite, t=1 dia): o cenário clareia aos poucos."""
+    return [tuple(int(n + (d - n) * t) for n, d in zip(nc, dc)) for nc, dc in zip(night_cols, day_cols)]
+
+
+# fase noturna: paleta conforme vaga-lumes entregues (0 = noite ... 3 = dia)
+NIGHT_STEPS = [pal_bytes(dawn([NIGHT_GRASS] + NIGHT_PAL1 + NIGHT_PAL2,
+                              [rgb(GRASS)] + BG_PAL1 + BG_PAL2, k / 3)) for k in range(4)]
+
 # BG3 (texto) usa CGRAM 4..7 (paleta 2bpp nº 1)
 TEXT_PAL = [rgb(x) for x in ['#000000', '#FFF8E0', '#1A2A6C', '#E07A2A']]
 
@@ -407,34 +417,46 @@ def mt_button(col, pressed):
 
 # ---------------------------------------------------------------- fase 6: mamãe pata
 def mother_image():
-    """Mamãe pata grande (32x32 = 4 metatiles), nadando virada para a esquerda."""
+    """Mamãe pata (desenho de 24 px num bloco de 2x2 metatiles de água), virada para a esquerda."""
     im = Image.new('P', (32, 32), 11); d = ImageDraw.Draw(im)
+    k, ox, oy = 0.75, 5, 6
+    def S(*v): return tuple(int(round(x * k)) + (oy if i % 2 else ox) for i, x in enumerate(v))
+    def oval(box, inner=8):               # contorno de 1 pixel e recheio
+        x0, y0, x1, y1 = S(*box)
+        d.ellipse((x0, y0, x1, y1), fill=13); d.ellipse((x0 + 1, y0 + 1, x1 - 1, y1 - 1), fill=inner)
     # ondinhas em volta
-    d.ellipse((2, 19, 31, 31), fill=12)
-    d.line((0, 27, 3, 27), fill=12); d.line((1, 6, 4, 6), fill=12); d.line((25, 4, 29, 4), fill=12)
+    d.ellipse(S(2, 19, 31.6, 31.6), fill=12)
+    d.line(S(0, 27, 3, 27), fill=12); d.line(S(1, 6, 4, 6), fill=12); d.line(S(25, 4, 29, 4), fill=12)
     # corpo
-    d.ellipse((5, 12, 30, 29), fill=13); d.ellipse((6, 13, 29, 28), fill=8)
+    oval((5, 12, 30, 29))
     # rabinho
-    d.polygon([(26, 15), (31, 9), (30, 18)], fill=13); d.polygon([(27, 15), (30, 11), (29, 17)], fill=8)
+    d.polygon([S(26, 15), S(31.4, 8), S(30, 18)], fill=13)
+    d.polygon([(S(26, 15)[0] + 1, S(26, 15)[1]), (S(31.4, 8)[0] - 1, S(31.4, 8)[1] + 2), (S(30, 18)[0] - 1, S(30, 18)[1] - 1)], fill=8)
     # pescoço e cabeça
-    d.rectangle((6, 9, 14, 18), fill=13); d.rectangle((7, 9, 13, 19), fill=8)
-    d.ellipse((3, 0, 16, 13), fill=13); d.ellipse((4, 1, 15, 12), fill=8)
-    d.rectangle((7, 10, 13, 19), fill=8)      # junta a cabeça ao pescoço
-    # olho e bico
-    d.rectangle((7, 5, 8, 6), fill=13)
-    d.polygon([(0, 8), (4, 6), (4, 10)], fill=13); d.polygon([(1, 8), (4, 7), (4, 9)], fill=14)
+    x0, y0, x1, y1 = S(6, 9, 14, 18); d.rectangle((x0, y0, x1, y1), fill=13)
+    oval((3, 0, 16, 13))
+    d.rectangle((x0 + 1, y0, x1 - 1, y1 + 2), fill=8)      # junta a cabeça ao pescoço
+    # olho (com brilho) e bico
+    ex, ey = S(7, 5); d.rectangle((ex, ey, ex + 1, ey + 1), fill=13)
+    d.polygon([S(0, 8), S(4, 5.5), S(4, 10.5)], fill=13)
+    bx, by = S(0, 8); d.polygon([(bx + 1, by), (S(4, 0)[0], by - 1), (S(4, 0)[0], by + 1)], fill=14)
     # asa
-    d.arc((13, 15, 26, 26), 0, 180, fill=13); d.line((13, 20, 15, 17), fill=13)
-    d.line((17, 22, 22, 22), fill=12)
+    d.arc(S(13, 15, 26, 26), 0, 180, fill=13); d.line(S(13, 20, 15, 17), fill=13)
+    d.line(S(17, 22, 22, 22), fill=12)
+    # bochecha rosada
+    cx, cy = S(10, 8); d.point((cx, cy), fill=7)
     # água na frente do peito
-    d.line((6, 29, 28, 29), fill=12); d.line((9, 30, 25, 30), fill=12)
+    d.line(S(6, 29, 28, 29), fill=12); d.line(S(9, 30.6, 25, 30.6), fill=12)
     return im
 
 
+MOTHER_PARTS = [(dx, dy) for dy in range(2) for dx in range(2)]   # pedaço n -> (coluna, linha)
+
+
 def mt_mother(part=0):
-    """Um dos 4 pedaços da mamãe pata: 0 = cima-esq, 1 = cima-dir, 2 = baixo-esq, 3 = baixo-dir."""
-    x, y = (part & 1) * 16, (part >> 1) * 16
-    return mother_image().crop((x, y, x + 16, y + 16))
+    """Um dos 4 pedaços da mamãe pata (0 = cima-esq ... 3 = baixo-dir)."""
+    dx, dy = MOTHER_PARTS[part]
+    return mother_image().crop((dx * 16, dy * 16, dx * 16 + 16, dy * 16 + 16))
 
 
 # ---------------------------------------------------------------- fase 7: regar
@@ -809,8 +831,7 @@ METATILES = [
     ('buttonp_r', lambda: mt_button('r', True), 1), ('buttonp_b', lambda: mt_button('b', True), 1),
     ('buttonp_y', lambda: mt_button('y', True), 1),
     # fase 6
-    ('mother', mt_mother, 1), ('mother_1', lambda: mt_mother(1), 1),
-    ('mother_2', lambda: mt_mother(2), 1), ('mother_3', lambda: mt_mother(3), 1),
+    ('mother', mt_mother, 1),
     # fase 7
     ('can', mt_can, 1),
     ('sprout_1', mt_sprout, 1), ('sprout_2', mt_sprout, 1), ('sprout_3', mt_sprout, 1),
@@ -848,6 +869,7 @@ METATILES += [('dotsf_%d' % n, (lambda n=n: mt_dots(n, True)), 1) for n in range
 METATILES += [('nbutton_%d' % k, (lambda k=k: mt_nbutton(k, False)), 1) for k in (1, 2, 3)]
 METATILES += [('nbuttonp_%d' % k, (lambda k=k: mt_nbutton(k, True)), 1) for k in (1, 2, 3)]
 METATILES += [('pato', mt_pato, 1)]
+METATILES += [('mother_%d' % n, (lambda n=n: mt_mother(n)), 1) for n in range(1, len(MOTHER_PARTS))]
 assert len(METATILES) <= 256
 MT ={name: i for i, (name, _, _) in enumerate(METATILES)}
 
