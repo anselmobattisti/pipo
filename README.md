@@ -29,12 +29,17 @@ espalha os bloquinhos, e depois fica na fase assistindo (encostar nele faz "quá
   chega, eles se assustam e cada um corre para um arbusto **sorteado na hora** (a cada partida
   os esconderijos mudam). Os arbustos soltam folhinhas; achar os três abre o portão.
 - **Fase 5 — Botões e pontes:** pisar num botão colorido faz aparecer a ponte da mesma cor.
-- **Fase 6 — Filhotes perdidos:** os patinhos seguem o Pipo em fila até a mamãe pata.
+- **Fase 6 — Filhotes perdidos:** os patinhos seguem o Pipo em fila até a mamãe pata, que
+  nada no lago (ela ocupa 2×2 blocos de água); entregues, os patinhos ficam ao lado dela.
 - **Fase 7 — Regar as flores:** pegar o regador e regar 3 brotinhos, que viram flores.
   O cenário dessa fase não tem outras plantas (flores, arbustos), só os brotinhos, para
   não confundir a criança.
 - **Fase 8 — Lanche dos bichinhos:** levar a comida que cada bicho mostra no balão.
-- **Fase 9 — Noite dos vaga-lumes:** fase escura; levar os vaga-lumes até as lanternas.
+- **Fase 9 — Noite dos vaga-lumes:** a fase começa de dia, com as três lanternas acesas.
+  A cada lanterna que o Cururu apaga (soltando o vaga-lume) o jardim escurece um pouco, até
+  virar noite. Depois, a cada vaga-lume que o Pipo leva de volta para uma lanterna o cenário
+  clareia de novo, e com os três no lugar amanhece. (As paletas intermediárias são misturas
+  da noite com o dia, em `NIGHT_STEPS` no `tools/assets.py`.)
 - **Fase 10 — Os ovos da galinha:** achar os ovos escondidos no feno e levar ao ninho.
 
 ### Trilha do Pato Pateta (letras e números)
@@ -92,6 +97,8 @@ frango, distribuídos pelas fases). Na última fase vira um galo e canta "có-c�
 | **Fase 6:** a fila de patinhos (cada um olha para o Pipo) | **Fase 7:** só os brotinhos no cenário |
 | ![Fase 8](docs/img/fase8.png) | ![Fase 9](docs/img/fase9.png) |
 | **Fase 8:** os bichinhos de barriga cheia | **Fase 9:** a noite dos vaga-lumes |
+| ![Fase 9, o Cururu apagando](docs/img/fase9_sapo.png) | ![Fase 9, clareando](docs/img/fase9_clareia.png) |
+| **Fase 9:** o Cururu apaga a 1ª lanterna e o jardim escurece | **Fase 9:** duas lanternas acesas, o dia voltando |
 | ![Fase 10](docs/img/fase10.png) | ![Escolha de idioma](docs/img/idioma.png) |
 | **Fase 10:** os ovos no ninho | **Abertura:** escolha de idioma |
 | ![Escolha da trilha](docs/img/trilha.png) | ![Pato 1](docs/img/pato1.png) |
